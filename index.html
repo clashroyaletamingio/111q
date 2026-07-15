@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dual-Learning Typing App</title>
+    <!-- Tailwind CSS (デザインライブラリ) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .flash-transition {
+            transition: background-color 0.1s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex items-center justify-center min-h-screen p-4 font-sans selection:bg-blue-200">
+
+    <div id="app-container" class="bg-white rounded-2xl shadow-xl p-8 max-w-2xl w-full min-h-[520px] flex flex-col justify-between flash-transition">
+        <div id="content-area" class="flex-grow flex flex-col justify-center">
+            <!-- JavaScriptで画面が描画されます -->
+        </div>
+    </div>
+
+    <script>
+        // --- レベル別単語データベース (各30語、合計90語) ---
+        const vocabulary = [
+            // ==================== 中学範囲 (junior) ====================
+            {eng: "improve", ja: "向上させる", choices: ["向上させる", "減少させる", "維持する", "無視する"], weight: 1, level: "junior"},
+            {eng: "future", ja: "未来", choices: ["未来", "過去", "現在", "秘密"], weight: 1, level: "junior"},
+            {eng: "difficult", ja: "難しい", choices: ["難しい", "簡単な", "面白い", "珍しい"], weight: 1, level: "junior"},
+            {eng: "hometown", ja: "故郷", choices: ["故郷", "首都", "外国", "職場"], weight: 1, level: "junior"},
+            {eng: "experience", ja: "経験", choices: ["経験", "想像", "読書", "旅行"], weight: 1, level: "junior"},
+            {eng: "important", ja: "重要な", choices: ["重要な", "些細な", "危険な", "簡単な"], weight: 1, level: "junior"},
+            {eng: "volunteer", ja: "ボランティア", choices: ["ボランティア", "従業員", "経営者", "指導者"], weight: 1, level: "junior"},
+            {eng: "environment", ja: "環境", choices: ["環境", "経済", "社会", "歴史"], weight: 1, level: "junior"},
+            {eng: "global", ja: "世界的な", choices: ["世界的な", "地方の", "個人の", "一時的な"], weight: 1, level: "junior"},
+            {eng: "local", ja: "地域の", choices: ["地域の", "国際的な", "広大な", "狭い"], weight: 1, level: "junior"},
+            {eng: "active", ja: "活発な", choices: ["活発な", "怠惰な", "静かな", "冷酷な"], weight: 1, level: "junior"},
+            {eng: "introduce", ja: "紹介する", choices: ["紹介する", "隠す", "拒否する", "忘れる"], weight: 1, level: "junior"},
+            {eng: "standard", ja: "標準", choices: ["標準", "例外", "限界", "極端"], weight: 1, level: "junior"},
+            {eng: "necessary", ja: "必要な", choices: ["必要な", "不要な", "好ましい", "危険な"], weight: 1, level: "junior"},
+            {eng: "technology", ja: "技術", choices: ["技術", "自然", "芸術", "教育"], weight: 1, level: "junior"},
+            {eng: "communicate", ja: "意思疎通する", choices: ["意思疎通する", "孤立する", "黙秘する", "命令する"], weight: 1, level: "junior"},
+            {eng: "positive", ja: "積極的な", choices: ["積極的な", "消極的な", "無害な", "不確かな"], weight: 1, level: "junior"},
+            {eng: "culture", ja: "文化", choices: ["文化", "自然", "科学", "文明"], weight: 1, level: "junior"},
+            {eng: "schedule", ja: "予定", choices: ["予定", "結果", "記録", "記憶"], weight: 1, level: "junior"},
+            {eng: "choose", ja: "選ぶ", choices: ["選ぶ", "捨てる", "探す", "見せる"], weight: 1, level: "junior"},
+            {eng: "discover", ja: "発見する", choices: ["発見する", "発明する", "隠す", "失う"], weight: 1, level: "junior"},
+            {eng: "healthy", ja: "健康な", choices: ["健康な", "病気の", "不潔な", "裕福な"], weight: 1, level: "junior"},
+            {eng: "support", ja: "支持する", choices: ["支持する", "反対する", "批判する", "無視する"], weight: 1, level: "junior"},
+            {eng: "popular", ja: "人気のある", choices: ["人気のある", "無名の", "高価な", "一般的な"], weight: 1, level: "junior"},
+            {eng: "prepare", ja: "準備する", choices: ["準備する", "片付ける", "実行する", "延期する"], weight: 1, level: "junior"},
+            {eng: "simple", ja: "簡単な", choices: ["簡単な", "複雑な", "高価な", "重要な"], weight: 1, level: "junior"},
+            {eng: "traditional", ja: "伝統的な", choices: ["伝統的な", "最新の", "外国の", "個人的な"], weight: 1, level: "junior"},
+            {eng: "useful", ja: "役立つ", choices: ["役立つ", "無駄な", "危険な", "簡単な"], weight: 1, level: "junior"},
+            {eng: "various", ja: "様々な", choices: ["様々な", "同一の", "些細な", "奇妙な"], weight: 1, level: "junior"},
+            {eng: "opinion", ja: "意見", choices: ["意見", "事実", "感情", "偏見"], weight: 1, level: "junior"},
+
+            // ==================== 高校範囲 (high) ====================
+            {eng: "develop", ja: "開発する", choices: ["開発する", "破壊する", "模倣する", "無視する"], weight: 1, level: "high"},
+            {eng: "prevent", ja: "防ぐ", choices: ["防ぐ", "引き起こす", "許可する", "促進する"], weight: 1, level: "high"},
+            {eng: "decision", ja: "決定", choices: ["決定", "迷い", "妥協", "拒否"], weight: 1, level: "high"},
+            {eng: "influence", ja: "影響", choices: ["影響", "結果", "原因", "無関係"], weight: 1, level: "high"},
+            {eng: "establish", ja: "設立する", choices: ["設立する", "解散する", "移動する", "改修する"], weight: 1, level: "high"},
+            {eng: "relationship", ja: "関係", choices: ["関係", "独立", "距離", "摩擦"], weight: 1, level: "high"},
+            {eng: "opportunity", ja: "機会", choices: ["機会", "危機", "日常", "偶然"], weight: 1, level: "high"},
+            {eng: "essential", ja: "不可欠な", choices: ["不可欠な", "些細な", "二次的な", "不要な"], weight: 1, level: "high"},
+            {eng: "contribute", ja: "貢献する", choices: ["貢献する", "邪魔する", "無視する", "依存する"], weight: 1, level: "high"},
+            {eng: "recognize", ja: "認める", choices: ["認める", "否定する", "忘れる", "誤解する"], weight: 1, level: "high"},
+            {eng: "continuous", ja: "連続的な", choices: ["連続的な", "断続的な", "一時的な", "急激な"], weight: 1, level: "high"},
+            {eng: "represent", ja: "代表する", choices: ["代表する", "従う", "孤立する", "反対する"], weight: 1, level: "high"},
+            {eng: "individual", ja: "個人の", choices: ["個人の", "社会全体の", "公式の", "伝統的な"], weight: 1, level: "high"},
+            {eng: "challenge", ja: "挑戦", choices: ["挑戦", "安定", "降伏", "逃避"], weight: 1, level: "high"},
+            {eng: "structure", ja: "構造", choices: ["構造", "混沌", "表面", "要素"], weight: 1, level: "high"},
+            {eng: "concrete", ja: "具体的な", choices: ["具体的な", "抽象的な", "一時的な", "強固な"], weight: 1, level: "high"},
+            {eng: "appreciate", ja: "感謝する", choices: ["感謝する", "批判する", "無視する", "誤解する"], weight: 1, level: "high"},
+            {eng: "attitude", ja: "態度", choices: ["態度", "技術", "才能", "高度"], weight: 1, level: "high"},
+            {eng: "custom", ja: "習慣", choices: ["習慣", "衣装", "法律", "国境"], weight: 1, level: "high"},
+            {eng: "demand", ja: "要求する", choices: ["要求する", "供給する", "拒絶する", "提案する"], weight: 1, level: "high"},
+            {eng: "efficient", ja: "効率的な", choices: ["効率的な", "無駄な", "遅い", "効果的な"], weight: 1, level: "high"},
+            {eng: "generous", ja: "寛大な", choices: ["寛大な", "欲張りな", "厳しい", "知的な"], weight: 1, level: "high"},
+            {eng: "immediate", ja: "即座の", choices: ["即座の", "遅れた", "永遠の", "直接の"], weight: 1, level: "high"},
+            {eng: "normal", ja: "普通の", choices: ["普通の", "異常な", "特別な", "平均的な"], weight: 1, level: "high"},
+            {eng: "perform", ja: "実行する", choices: ["実行する", "計画する", "サボる", "失敗する"], weight: 1, level: "high"},
+            {eng: "pollution", ja: "汚染", choices: ["汚染", "保護", "清掃", "破壊"], weight: 1, level: "high"},
+            {eng: "relative", ja: "相対的な", choices: ["相対的な", "絶対的な", "客観的な", "直接の"], weight: 1, level: "high"},
+            {eng: "resource", ja: "資源", choices: ["資源", "水源", "資金", "製品"], weight: 1, level: "high"},
+            {eng: "sensible", ja: "賢明な", choices: ["賢明な", "愚かな", "敏感な", "感覚的な"], weight: 1, level: "high"},
+            {eng: "visible", ja: "目に見える", choices: ["目に見える", "透明な", "隠された", "触れる"], weight: 1, level: "high"},
+
+            // ==================== 入試レベル (exam) ====================
+            {eng: "analyze", ja: "分析する", choices: ["分析する", "合成する", "仮定する", "否定する"], weight: 1, level: "exam"},
+            {eng: "innovative", ja: "革新的な", choices: ["革新的な", "保守的な", "伝統的な", "一時的な"], weight: 1, level: "exam"},
+            {eng: "acquire", ja: "習得する", choices: ["習得する", "要求する", "放棄する", "調査する"], weight: 1, level: "exam"},
+            {eng: "utilize", ja: "活用する", choices: ["活用する", "無駄にする", "禁止する", "避ける"], weight: 1, level: "exam"},
+            {eng: "unique", ja: "唯一無二の", choices: ["唯一無二の", "平凡な", "複数の", "偽物の"], weight: 1, level: "exam"},
+            {eng: "efficiency", ja: "効率", choices: ["効率", "効果", "欠陥", "摩擦"], weight: 1, level: "exam"},
+            {eng: "perspective", ja: "視点", choices: ["視点", "背景", "錯覚", "能力"], weight: 1, level: "exam"},
+            {eng: "comprehensive", ja: "包括的な", choices: ["包括的な", "部分的な", "一時的な", "浅い"], weight: 1, level: "exam"},
+            {eng: "cognitive", ja: "認知的な", choices: ["認知的な", "感情的な", "身体的な", "直感的な"], weight: 1, level: "exam"},
+            {eng: "dynamic", ja: "動的な", choices: ["動的な", "静的な", "安定した", "遅い"], weight: 1, level: "exam"},
+            {eng: "alternative", ja: "代替の", choices: ["代替の", "唯一の", "従来の", "不要な"], weight: 1, level: "exam"},
+            {eng: "consequence", ja: "結果", choices: ["結果", "原因", "始まり", "偶然"], weight: 1, level: "exam"},
+            {eng: "fundamental", ja: "根本的な", choices: ["根本的な", "表面的な", "一時的な", "些細な"], weight: 1, level: "exam"},
+            {eng: "simulation", ja: "シミュレーション", choices: ["シミュレーション", "本物", "直感", "設計"], weight: 1, level: "exam"},
+            {eng: "artificial", ja: "人工的な", choices: ["人工的な", "自然の", "伝統的な", "本物の"], weight: 1, level: "exam"},
+            {eng: "ambiguous", ja: "曖昧な", choices: ["曖昧な", "明確な", "複雑な", "怪しい"], weight: 1, level: "exam"},
+            {eng: "breakthrough", ja: "画期的な進歩", choices: ["画期的な進歩", "障害", "後退", "実験"], weight: 1, level: "exam"},
+            {eng: "critical", ja: "批判的な", choices: ["批判的な", "肯定的な", "安全な", "平凡な"], weight: 1, level: "exam"},
+            {eng: "diversity", ja: "多様性", choices: ["多様性", "同一性", "少数派", "団結"], weight: 1, level: "exam"},
+            {eng: "hypothesis", ja: "仮説", choices: ["仮説", "定説", "実験", "結論"], weight: 1, level: "exam"},
+            {eng: "inevitable", ja: "避けられない", choices: ["避けられない", "偶然の", "予測できる", "不可能な"], weight: 1, level: "exam"},
+            {eng: "legitimate", ja: "合法的な", choices: ["合法的な", "違法な", "不確かな", "不当な"], weight: 1, level: "exam"},
+            {eng: "manifest", ja: "明らかにする", choices: ["明らかにする", "隠す", "誤解する", "主張する"], weight: 1, level: "exam"},
+            {eng: "paradox", ja: "逆説", choices: ["逆説", "真理", "証明", "誤謬"], weight: 1, level: "exam"},
+            {eng: "profound", ja: "深い", choices: ["深い", "浅い", "普通の", "複雑な"], weight: 1, level: "exam"},
+            {eng: "redundant", ja: "余分な", choices: ["余分な", "不可欠な", "重要な", "最新の"], weight: 1, level: "exam"},
+            {eng: "sophisticated", ja: "洗練された", choices: ["洗練された", "単純な", "未熟な", "派手な"], weight: 1, level: "exam"},
+            {eng: "trigger", ja: "引き起こす", choices: ["引き起こす", "防止する", "維持する", "遅らせる"], weight: 1, level: "exam"},
+            {eng: "bias", ja: "偏見", choices: ["偏見", "客観性", "公平", "真実"], weight: 1, level: "exam"},
+            {eng: "sustain", ja: "持続させる", choices: ["持続させる", "中断する", "破壊する", "無視する"], weight: 1, level: "exam"}
+        ];
+
+        // --- アプリケーションの状態管理 ---
+        let totalQuestions = 5;
+        let selectedDifficulty = "中学範囲";
+        let currentSessionWords = [];
+        let currentWordIdx = 0;
+        let currentStep = 1; // 1: 英語, 2: 日本語
+        let sessionWrongWords = new Set();
+        let startTime = 0;
+        let totalKeys = 0;
+        let correctKeys = 0;
+
+        const container = document.getElementById("app-container");
+        const contentArea = document.getElementById("content-area");
+
+        // アプリ起動
+        showStartScreen();
+
+        // --- 1. スタート画面の表示 ---
+        function showStartScreen() {
+            contentArea.innerHTML = `
+                <div class="text-center">
+                    <h1 class="text-2xl md:text-3xl font-extrabold text-blue-800 mb-2">英単語 × タイピング 同時学習</h1>
+                    <p class="text-gray-600 text-sm md:text-base max-w-md mx-auto mb-6">
+                        英語のスペルタイピングと、日本語の意味タイピングを同時に行い、記憶の定着とタイピング速度を両立させます。
+                    </p>
+                    
+                    <!-- 設定エリア -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-5 max-w-sm mx-auto mb-6 text-left">
+                        <h3 class="text-blue-800 font-bold mb-3 text-sm tracking-wide uppercase">学習設定</h3>
+                        
+                        <div class="mb-3">
+                            <label class="block text-gray-700 text-xs font-bold mb-1">難易度</label>
+                            <select id="select-difficulty" class="w-full bg-white border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:border-blue-500">
+                                <option value="中学範囲" ${selectedDifficulty === '中学範囲' ? 'selected' : ''}>中学範囲</option>
+                                <option value="高校範囲" ${selectedDifficulty === '高校範囲' ? 'selected' : ''}>高校範囲</option>
+                                <option value="入試レベル" ${selectedDifficulty === '入試レベル' ? 'selected' : ''}>入試レベル</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-gray-700 text-xs font-bold mb-1">問題数</label>
+                            <select id="select-questions" class="w-full bg-white border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:border-blue-500">
+                                <option value="5" ${totalQuestions === 5 ? 'selected' : ''}>5問</option>
+                                <option value="10" ${totalQuestions === 10 ? 'selected' : ''}>10問</option>
+                                <option value="15" ${totalQuestions === 15 ? 'selected' : ''}>15問</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button id="start-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg px-8 py-3 rounded-full shadow-lg transition transform hover:-translate-y-0.5 duration-150">
+                        START (Enter)
+                    </button>
+                    <p class="text-xs text-gray-400 mt-3">または Enter キーを押して開始</p>
+                </div>
+            `;
+
+            // イベント登録
+            document.getElementById("start-btn").addEventListener("click", startSession);
+            document.addEventListener("keydown", handleGlobalEnter);
+        }
+
+        function handleGlobalEnter(e) {
+            if (e.key === "Enter") {
+                document.removeEventListener("keydown", handleGlobalEnter);
+                startSession();
+            }
+        }
+
+        // --- 2. セッション開始 ---
+        function startSession() {
+            document.removeEventListener("keydown", handleGlobalEnter);
+            
+            // 設定の取得
+            const diffElem = document.getElementById("select-difficulty");
+            const questElem = document.getElementById("select-questions");
+            if (diffElem && questElem) {
+                selectedDifficulty = diffElem.value;
+                totalQuestions = parseInt(questElem.value);
+            }
+
+            // 単語選出（重み付きランダム）
+            currentSessionWords = selectSessionWords(selectedDifficulty, totalQuestions);
+            currentWordIdx = 0;
+            sessionWrongWords.clear();
+            totalKeys = 0;
+            correctKeys = 0;
+            startTime = Date.now();
+
+            setupGameScreen();
+            initStep1();
+        }
+
+        // 重み付きランダム選出アルゴリズム
+        function selectSessionWords(difficulty, count) {
+            const diffMap = { "中学範囲": "junior", "高校範囲": "high", "入試レベル": "exam" };
+            const levelKey = diffMap[difficulty];
+            
+            // 該当レベルの単語をコピー
+            let pool = vocabulary.filter(item => item.level === levelKey).map(item => ({ ...item }));
+            let selected = [];
+
+            const limit = Math.min(count, pool.length);
+            for (let i = 0; i < limit; i++) {
+                let totalWeight = pool.reduce((sum, item) => sum + item.weight, 0);
+                let r = Math.random() * totalWeight;
+                let currentSum = 0;
+                
+                for (let j = 0; j < pool.length; j++) {
+                    currentSum += pool[j].weight;
+                    if (r <= currentSum) {
+                        selected.push(pool[j]);
+                        pool.splice(j, 1); // 選出したものはプールから除く
+                        break;
+                    }
+                }
+            }
+            return selected;
+        }
+
+        // --- 3. ゲーム画面の骨組み構築 ---
+        function setupGameScreen() {
+            contentArea.innerHTML = `
+                <div class="w-full flex flex-col justify-between h-full">
+                    <!-- 進捗プログレスバー -->
+                    <div class="w-full bg-slate-200 h-2.5 rounded-full mb-4 overflow-hidden">
+                        <div id="progress-bar" class="bg-blue-600 h-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+
+                    <!-- ステップインジケータ -->
+                    <div id="step-label" class="text-center text-xs font-bold text-slate-500 uppercase tracking-wider mb-2"></div>
+
+                    <!-- メイン単語表示エリア -->
+                    <div id="word-display" class="text-center text-4xl md:text-5xl font-black text-slate-800 my-8 select-none tracking-wide"></div>
+
+                    <!-- 4択表示エリア (STEP 2でのみ表示) -->
+                    <div id="choices-container" class="hidden grid grid-cols-2 gap-3 max-w-md mx-auto w-full mb-6">
+                        <div class="choice-box bg-slate-50 border border-slate-200 text-slate-700 text-center font-bold py-2.5 px-2 rounded-lg text-sm"></div>
+                        <div class="choice-box bg-slate-50 border border-slate-200 text-slate-700 text-center font-bold py-2.5 px-2 rounded-lg text-sm"></div>
+                        <div class="choice-box bg-slate-50 border border-slate-200 text-slate-700 text-center font-bold py-2.5 px-2 rounded-lg text-sm"></div>
+                        <div class="choice-box bg-slate-50 border border-slate-200 text-slate-700 text-center font-bold py-2.5 px-2 rounded-lg text-sm"></div>
+                    </div>
+
+                    <!-- 入力フォーム -->
+                    <div class="flex justify-center mb-4">
+                        <input type="text" id="type-input" autocomplete="off" class="border-2 border-slate-300 focus:border-blue-600 focus:outline-none rounded-xl text-center text-xl md:text-2xl font-bold px-4 py-2 w-64 md:w-80 shadow-inner" />
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- 4. STEP 1: 英語タイピング ---
+        function initStep1() {
+            currentStep = 1;
+            const wordObj = currentSessionWords[currentWordIdx];
+            
+            // 進捗バー更新
+            const progressPercent = (currentWordIdx / totalQuestions) * 100;
+            document.getElementById("progress-bar").style.width = `${progressPercent}%`;
+
+            // ラベル類の更新
+            document.getElementById("step-label").textContent = `Q ${currentWordIdx + 1} / ${totalQuestions} [${selectedDifficulty}] | STEP 1: 英語スペルを入力`;
+            
+            const wordDisplay = document.getElementById("word-display");
+            wordDisplay.textContent = wordObj.eng;
+            wordDisplay.className = "text-center text-4xl md:text-5xl font-black text-slate-800 my-8 select-none tracking-wide";
+
+            // 4択エリアを隠す
+            document.getElementById("choices-container").classList.add("hidden");
+
+            const inputField = document.getElementById("type-input");
+            inputField.value = "";
+            inputField.disabled = false;
+            inputField.focus();
+
+            // イベントの付与
+            inputField.removeEventListener("input", checkJapaneseTyping);
+            inputField.addEventListener("input", checkEnglishTyping);
+        }
+
+        function checkEnglishTyping(e) {
+            const typed = e.target.value;
+            const wordObj = currentSessionWords[currentWordIdx];
+            const target = wordObj.eng;
+
+            totalKeys++;
+
+            if (typed === target) {
+                correctKeys += target.length;
+                e.target.disabled = true;
+                e.target.removeEventListener("input", checkEnglishTyping);
+                
+                // 少し時間をおいてステップ2へ
+                setTimeout(initStep2, 200);
+            } else if (target.startsWith(typed)) {
+                // 合っている途中
+                document.getElementById("word-display").className = "text-center text-4xl md:text-5xl font-black text-blue-600 my-8 select-none tracking-wide";
+            } else {
+                // 間違えている
+                document.getElementById("word-display").className = "text-center text-4xl md:text-5xl font-black text-red-600 my-8 select-none tracking-wide";
+                sessionWrongWords.add(JSON.stringify(wordObj));
+                flashError();
+            }
+        }
+
+        // エラー時の赤フラッシュ
+        function flashError() {
+            container.classList.add("bg-red-50");
+            setTimeout(() => {
+                container.classList.remove("bg-red-50");
+            }, 100);
+        }
+
+        // --- 5. STEP 2: 日本語意味タイピング ---
+        function initStep2() {
+            currentStep = 2;
+            const wordObj = currentSessionWords[currentWordIdx];
+
+            document.getElementById("step-label").textContent = `Q ${currentWordIdx + 1} / ${totalQuestions} [${selectedDifficulty}] | STEP 2: 日本語の意味を入力して[Enter]`;
+            
+            const wordDisplay = document.getElementById("word-display");
+            wordDisplay.textContent = "? ? ?";
+            wordDisplay.className = "text-center text-4xl md:text-5xl font-black text-cyan-500 my-8 select-none tracking-wide";
+
+            // 4択を表示
+            const choicesContainer = document.getElementById("choices-container");
+            choicesContainer.classList.remove("hidden");
+            
+            const choiceBoxes = document.getElementsByClassName("choice-box");
+            wordObj.choices.forEach((choice, idx) => {
+                choiceBoxes[idx].textContent = choice;
+            });
+
+            const inputField = document.getElementById("type-input");
+            inputField.value = "";
+            inputField.disabled = false;
+            inputField.focus();
+
+            inputField.addEventListener("keydown", checkJapaneseTyping);
+        }
+
+        function checkJapaneseTyping(e) {
+            if (e.key === "Enter") {
+                const typed = e.target.value.trim();
+                const wordObj = currentSessionWords[currentWordIdx];
+                const target = wordObj.ja;
+
+                if (typed === target) {
+                    e.target.disabled = true;
+                    e.target.removeEventListener("keydown", checkJapaneseTyping);
+                    nextQuestion();
+                } else {
+                    sessionWrongWords.add(JSON.stringify(wordObj));
+                    e.target.value = "";
+                    flashError();
+                }
+            }
+        }
+
+        function nextQuestion() {
+            currentWordIdx++;
+            if (currentWordIdx < currentSessionWords.length) {
+                initStep1();
+            } else {
+                endSession();
+            }
+        }
+
+        // --- 6. 終了＆結果画面 ---
+        function endSession() {
+            const elapsedMinutes = (Date.now() - startTime) / 60000;
+            const wpm = elapsedMinutes > 0 ? Math.round((correctKeys / 5) / elapsedMinutes) : 0;
+            const accuracy = totalKeys > 0 ? Math.round((correctKeys / totalKeys) * 100) : 0;
+
+            // 苦手単語の「重み」をアップデート
+            sessionWrongWords.forEach(jsonStr => {
+                const wrongObj = JSON.parse(jsonStr);
+                const vocabItem = vocabulary.find(v => v.eng === wrongObj.eng);
+                if (vocabItem) {
+                    vocabItem.weight += 2; // 出現確率アップ
+                }
+            });
+
+            showResultScreen(wpm, accuracy);
+        }
+
+        function showResultScreen(wpm, accuracy) {
+            let wrongWordsHTML = "";
+            if (sessionWrongWords.size > 0) {
+                wrongWordsHTML = `
+                    <div class="bg-red-50 border border-red-200 rounded-xl p-4 my-4 max-h-[160px] overflow-y-auto text-left w-full">
+                        <p class="text-xs font-bold text-red-600 uppercase tracking-wider mb-2">要復習単語 (次回出現確率がアップします)</p>
+                        <ul class="text-sm text-slate-700 space-y-1">
+                `;
+                sessionWrongWords.forEach(jsonStr => {
+                    const wrongObj = JSON.parse(jsonStr);
+                    const currWeight = vocabulary.find(v => v.eng === wrongObj.eng)?.weight || 1;
+                    wrongWordsHTML += `<li>• <strong class="text-slate-900">${wrongObj.eng}</strong> 【${wrongObj.ja}】 <span class="text-xs text-red-500 font-semibold">(重み: ${currWeight})</span></li>`;
+                });
+                wrongWordsHTML += `</ul></div>`;
+            } else {
+                wrongWordsHTML = `
+                    <div class="bg-green-50 border border-green-100 rounded-xl p-6 my-4 text-center w-full">
+                        <p class="text-green-700 font-bold">🎉 パーフェクト！全問大正解です！</p>
+                    </div>
+                `;
+            }
+
+            contentArea.innerHTML = `
+                <div class="text-center flex flex-col items-center">
+                    <h2 class="text-2xl font-bold text-slate-800 mb-4">トレーニング結果</h2>
+                    
+                    <div class="flex gap-4 mb-4">
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl px-6 py-4 min-w-[120px]">
+                            <p class="text-xs text-slate-400 font-semibold mb-1">タイピング速度</p>
+                            <p class="text-xl md:text-2xl font-black text-blue-700">${wpm} WPM</p>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl px-6 py-4 min-w-[120px]">
+                            <p class="text-xs text-slate-400 font-semibold mb-1">正確度</p>
+                            <p class="text-xl md:text-2xl font-black text-emerald-600">${accuracy}%</p>
+                        </div>
+                    </div>
+
+                    ${wrongWordsHTML}
+
+                    <button id="restart-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-full shadow-md mt-4 transition transform hover:-translate-y-0.5 duration-150">
+                        もう一度挑戦する
+                    </button>
+                </div>
+            `;
+
+            document.getElementById("restart-btn").addEventListener("click", showStartScreen);
+        }
+    </script>
+</body>
+</html>
